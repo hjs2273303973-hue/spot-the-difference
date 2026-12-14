@@ -4,7 +4,7 @@ A complete spot-the-difference game in a single static HTML file.
 No network requests, no external images, no build step — just open
 `game/index.html` in a desktop browser and play.
 
-![Level 1 — Sunny Park](screenshots/level1-park.png)
+![Level 1 — Sunny Park](screenshots/level1-park.jpg)
 
 ## How to play
 
@@ -21,8 +21,8 @@ No network requests, no external images, no build step — just open
 2. **Beach Day** — sailboat, lighthouse, umbrella, crab, palm coconuts…
 3. **Cozy Night City** — moon, café sign, clock tower, street lamp, cat…
 
-![Level 2 — Beach Day](screenshots/level2-beach.png)
-![Level 3 — Cozy Night City](screenshots/level3-city.png)
+![Level 2 — Beach Day](screenshots/level2-beach.jpg)
+![Level 3 — Cozy Night City](screenshots/level3-city.jpg)
 
 ## Tech
 
