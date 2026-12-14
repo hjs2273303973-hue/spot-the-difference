@@ -1,46 +1,35 @@
 /**
- * Spot the Difference — entry point (Node 22+)
+ * Spot the Difference — hand-in entry point (Node 22+)
  *
  * The playable game is a single static file: game/index.html
- * It needs no network requests and no build step — open it in a desktop
- * browser and play with mouse + keyboard (H = hint, R = restart, N = next).
- *
- * Structure of game/index.html:
- *   - LEVELS: three procedurally drawn scenes (Sunny Park, Beach Day,
- *     Cozy Night City). Each level defines 9 differences with canvas
- *     coordinates and a draw(ctx, changed) function; Picture A is drawn
- *     with no changes applied, Picture B with all of them.
- *   - Scenes are painted with Canvas 2D primitives (gradients, ellipses,
- *     polygons) — no external images.
- *   - Clicking either picture checks the click against unfound
- *     differences: hits get a green ring marker + points (with a speed
- *     bonus), misses shake the board and cost 50 points.
- *   - HUD: level, remaining/found counter, score, timer, mistakes,
- *     progress bar. Hint button pulses a ring around a random unfound
- *     difference for 30 points.
- *   - Sound effects are synthesized with the WebAudio API (no audio files).
- *   - Completing a level awards a time bonus, confetti, and an overlay.
- *
- * Run `node main.ts` to print a summary, or serve the folder statically.
+ * (three procedurally drawn scenes, 9 differences each, no network).
+ * This program copies game/ and screenshots/ to the output directory
+ * and writes dossier.json there with the vendored make.fun library.
+ * Outside the grader, MAKEFUN_OUTPUT_DIR stands in for /output:
+ *   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
  */
 
-interface LevelInfo {
-  name: string;
-  differences: number;
+import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildDossier, type DossierCaps } from './vendor/makefun-game.ts';
+
+const here = fileURLToPath(new URL('.', import.meta.url));
+const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+mkdirSync(out, { recursive: true });
+cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
+if (existsSync(join(here, 'screenshots'))) {
+  cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
 }
 
-const levels: LevelInfo[] = [
-  { name: "Sunny Park", differences: 9 },
-  { name: "Beach Day", differences: 9 },
-  { name: "Cozy Night City", differences: 9 },
-];
+const caps: DossierCaps = {
+  text_max_bytes: 163840,
+  screenshots: { max: 4, max_bytes: 262144 },
+  game_max_files: 993,
+  game_max_bytes: 50331648,
+  game_path_max_bytes: 1000,
+};
 
-function main(): void {
-  console.log("Spot the Difference");
-  console.log("Open game/index.html in a desktop browser to play.");
-  for (const [i, level] of levels.entries()) {
-    console.log(`  Level ${i + 1}: ${level.name} (${level.differences} differences)`);
-  }
-}
-
-main();
+writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
+console.log('Spot the Difference: game/, screenshots/ and dossier.json written to', out);
