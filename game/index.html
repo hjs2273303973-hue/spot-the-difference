@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spot the Difference — Twin Peaks Park</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,sans-serif;
+    background:linear-gradient(135deg,#1a1a40 0%,#3b2a6d 35%,#7b2d8b 70%,#e94f7a 100%);
+    min-height:100vh;color:#fff;overflow-x:hidden;
+  }
+  body::before{content:"";position:fixed;inset:0;background:
+    radial-gradient(circle at 15% 20%,rgba(255,255,255,.14) 0 2px,transparent 3px),
+    radial-gradient(circle at 85% 15%,rgba(255,255,255,.12) 0 2px,transparent 3px),
+    radial-gradient(circle at 70% 80%,rgba(255,255,255,.10) 0 2px,transparent 3px),
+    radial-gradient(circle at 30% 90%,rgba(255,255,255,.10) 0 2px,transparent 3px);
+    background-size:220px 220px,300px 300px,260px 260px,340px 340px;pointer-events:none}
+  header{text-align:center;padding:22px 16px 6px;position:relative}
+  h1{font-size:42px;letter-spacing:1px;text-shadow:0 4px 18px rgba(0,0,0,.45)}
+  h1 .accent{background:linear-gradient(90deg,#ffd93d,#ff8c42);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .subtitle{opacity:.85;margin-top:4px;font-size:15px}
+  .hud{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;padding:14px 12px;position:relative}
+  .stat{background:rgba(255,255,255,.14);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.25);
+    border-radius:14px;padding:8px 18px;text-align:center;min-width:104px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+  .stat .label{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;opacity:.8}
+  .stat .value{font-size:24px;font-weight:800}
+  .progress-wrap{max-width:1120px;margin:0 auto;padding:0 16px}
+  .progress{height:12px;background:rgba(255,255,255,.18);border-radius:99px;overflow:hidden}
+  .progress-bar{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#6bcb77,#ffd93d,#ff8c42);transition:width .45s ease}
+  .boards{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;padding:16px;position:relative}
+  .board{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.28);border-radius:20px;padding:12px;
+    box-shadow:0 18px 40px rgba(0,0,0,.35)}
+  .board h2{font-size:14px;letter-spacing:2px;text-transform:uppercase;text-align:center;padding:2px 0 10px;opacity:.9}
+  canvas.scene{display:block;border-radius:14px;cursor:crosshair;max-width:100%;height:auto;background:#87ceeb}
+  .shake{animation:shake .4s}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+  .controls{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;padding:4px 12px 8px;position:relative}
+  button{font:inherit;font-weight:700;border:none;border-radius:99px;padding:12px 26px;cursor:pointer;color:#2a1450;
+    background:linear-gradient(180deg,#ffe29a,#ffd93d);box-shadow:0 6px 16px rgba(0,0,0,.3);transition:transform .15s,box-shadow .15s}
+  button:hover{transform:translateY(-2px);box-shadow:0 10px 22px rgba(0,0,0,.35)}
+  button:active{transform:translateY(0)}
+  button.secondary{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.4)}
+  button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .level-tabs{display:flex;gap:8px;justify-content:center;padding:6px}
+  .level-tabs button{padding:8px 18px;font-size:14px}
+  .level-tabs button.active{background:linear-gradient(180deg,#ff9a9e,#e94f7a);color:#fff}
+  #message{text-align:center;font-size:18px;font-weight:700;min-height:28px;padding:6px;text-shadow:0 2px 8px rgba(0,0,0,.4)}
+  footer{text-align:center;opacity:.75;font-size:13px;padding:10px 16px 26px}
+  .confetti{position:fixed;width:10px;height:14px;top:-20px;z-index:50;pointer-events:none;border-radius:2px}
+  @keyframes fall{to{transform:translateY(110vh) rotate(720deg);opacity:.9}}
+  .overlay{position:fixed;inset:0;background:rgba(20,10,45,.72);display:none;align-items:center;justify-content:center;z-index:60}
+  .overlay.show{display:flex}
+  .card{background:linear-gradient(160deg,#fff,#ffeef6);color:#2a1450;border-radius:24px;padding:36px 44px;text-align:center;
+    box-shadow:0 24px 60px rgba(0,0,0,.5);animation:pop .35s ease}
+  @keyframes pop{from{transform:scale(.8);opacity:0}to{transform:scale(1);opacity:1}}
+  .card h2{font-size:32px;margin-bottom:8px}
+  .card p{margin:6px 0 18px;font-size:17px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🔍 Spot the <span class="accent">Difference</span></h1>
+  <p class="subtitle">Two pictures, a handful of sneaky changes. Click every difference you can find!</p>
+</header>
+
+<div class="level-tabs" id="levelTabs"></div>
+
+<div class="hud">
+  <div class="stat"><div class="label">Level</div><div class="value" id="hudLevel">1 / 3</div></div>
+  <div class="stat"><div class="label">Remaining</div><div class="value" id="hudRemaining">8</div></div>
+  <div class="stat"><div class="label">Found</div><div class="value" id="hudFound">0</div></div>
+  <div class="stat"><div class="label">Score</div><div class="value" id="hudScore">0</div></div>
+  <div class="stat"><div class="label">Time</div><div class="value" id="hudTime">0:00</div></div>
+  <div class="stat"><div class="label">Mistakes</div><div class="value" id="hudMistakes">0</div></div>
+</div>
+
+<div class="progress-wrap"><div class="progress"><div class="progress-bar" id="progressBar"></div></div></div>
+<div id="message">Find all the differences — click on either picture!</div>
+
+<main class="boards" id="boards">
+  <section class="board"><h2>Picture A</h2><canvas class="scene" id="canvasA" width="520" height="420"></canvas></section>
+  <section class="board"><h2>Picture B</h2><canvas class="scene" id="canvasB" width="520" height="420"></canvas></section>
+</main>
+
+<div class="controls">
+  <button id="hintBtn">💡 Hint (−30 pts)</button>
+  <button id="restartBtn" class="secondary">↻ Restart level</button>
+  <button id="nextBtn" disabled>Next level →</button>
+</div>
+<footer>Keyboard: <b>H</b> hint · <b>R</b> restart · <b>N</b> next level &nbsp;|&nbsp; Wrong clicks cost 50 points. Faster finds earn bonus points!</footer>
+
+<div class="overlay" id="overlay">
+  <div class="card">
+    <h2 id="overlayTitle">🎉 Level complete!</h2>
+    <p id="overlayText"></p>
+    <button id="overlayBtn">Continue</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================== AUDIO ============================== */
+let audioCtx = null;
+function beep(freq, dur, type, vol, when) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audioCtx.currentTime + (when || 0);
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine"; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(vol || 0.15, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + dur);
+  } catch (e) { /* audio unavailable */ }
+}
+const sfx = {
+  found(){ beep(880,.15,"sine",.18); beep(1320,.22,"sine",.15,.09); },
+  wrong(){ beep(160,.25,"sawtooth",.10); beep(120,.3,"sawtooth",.08,.05); },
+  hint(){ beep(660,.15,"triangle",.15); beep(990,.2,"triangle",.12,.1); },
+  win(){ [523,659,784,1047,1319].forEach((f,i)=>beep(f,.32,"triangle",.16,i*.12)); }
+};
+
+/* ============================== DRAW HELPERS ============================== */
+function circle(c,x,y,r,fill){c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=fill;c.fill();}
+function ellipse(c,x,y,rx,ry,fill){c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fillStyle=fill;c.fill();}
+function rect(c,x,y,w,h,fill){c.fillStyle=fill;c.fillRect(x,y,w,h);}
+function tri(c,x1,y1,x2,y2,x3,y3,fill){c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.lineTo(x3,y3);c.closePath();c.fillStyle=fill;c.fill();}
+function line(c,x1,y1,x2,y2,stroke,w){c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.strokeStyle=stroke;c.lineWidth=w||3;c.lineCap="round";c.stroke();}
+function cloud(c,x,y,s,fill){ellipse(c,x,y,34*s,18*s,fill);ellipse(c,x-26*s,y+5*s,24*s,13*s,fill);ellipse(c,x+28*s,y+5*s,26*s,14*s,fill);}
+function flower(c,x,y,petal,center){
+  for(let i=0;i<5;i++){const a=i/5*Math.PI*2-Math.PI/2;circle(c,x+Math.cos(a)*8,y+Math.sin(a)*8,7,petal);}
+  circle(c,x,y,5,center); line(c,x,y+6,x,y+20,"#2e7d32",3);
+}
+function tree(c,x,y,s,leaf,apples){
+  rect(c,x-6*s,y,12*s,52*s,"#7a4a21");
+  circle(c,x,y-28*s,38*s,leaf);circle(c,x-30*s,y-8*s,27*s,leaf);circle(c,x+30*s,y-8*s,27*s,leaf);
+  if(apples){[[-18,-38],[14,-48],[24,-14],[-28,-12],[2,-22]].forEach(p=>circle(c,x+p[0]*s,y+p[1]*s,6*s,"#e63946"));}
+}
+
+/* ============================== LEVELS ==============================
+   Each level: name + diffs[{x,y,r,label}] + draw(ctx, changed:Set of diff indexes applied)
+   Picture A is drawn with an empty set; Picture B with ALL diffs applied.
+   Coordinates are in the 520x420 canvas space. */
+const LEVELS = [
+{
+  name:"Sunny Park",
+  diffs:[
+    {x:452,y:62, r:40,label:"the sun"},
+    {x:120,y:66, r:42,label:"a cloud"},
+    {x:96, y:218,r:44,label:"apples on the tree"},
+    {x:298,y:236,r:32,label:"the house window"},
+    {x:392,y:150,r:36,label:"the balloon"},
+    {x:180,y:120,r:30,label:"the bird"},
+    {x:330,y:352,r:30,label:"a flower"},
+    {x:452,y:330,r:38,label:"the dog's collar"},
+    {x:60, y:330,r:32,label:"the bench cushion"}
+  ],
+  draw(c,d){
+    const sky=c.createLinearGradient(0,0,0,420);sky.addColorStop(0,"#5db9f5");sky.addColorStop(.6,"#aee3ff");sky.addColorStop(1,"#e8f9ff");
+    rect(c,0,0,520,420,sky);
+    // sun (diff 0: orange & smaller, no rays)
+    if(d.has(0)){circle(c,452,62,26,"#ff8c42");}
+    else{for(let i=0;i<8;i++){const a=i/8*Math.PI*2;line(c,452+Math.cos(a)*38,62+Math.sin(a)*38,452+Math.cos(a)*50,62+Math.sin(a)*50,"#ffd93d",5);}circle(c,452,62,32,"#ffd93d");circle(c,452,62,26,"#ffe873");}
+    cloud(c,300,52,.8,"rgba(255,255,255,.95)");
+    if(!d.has(1)) cloud(c,120,66,1,"#ffffff");            // diff 1: cloud gone
+    else cloud(c,120,66,.55,"rgba(255,255,255,.55)");
+    // mountains + hills
+    tri(c,-20,300,110,170,240,300,"#8fa8c8");tri(c,150,300,300,150,450,300,"#7d99bd");tri(c,330,300,460,185,560,300,"#8fa8c8");
+    tri(c,285,168,300,150,315,168,"#fff");tri(c,96,186,110,170,124,186,"#fff");
+    ellipse(c,110,440,320,130,"#6bcb77");ellipse(c,430,450,320,140,"#57b863");
+    rect(c,0,368,520,52,"#4da653");
+    // path
+    c.beginPath();c.moveTo(238,420);c.quadraticCurveTo(258,340,268,300);c.lineTo(300,300);c.quadraticCurveTo(296,350,322,420);c.closePath();c.fillStyle="#e8d5a8";c.fill();
+    // house
+    rect(c,222,216,96,84,"#fff3e0");tri(c,210,218,270,168,330,218,"#c0392b");rect(c,258,252,26,48,"#7a4a21");circle(c,278,278,3,"#ffd93d");
+    if(d.has(3)){rect(c,286,224,24,24,"#ffd93d");line(c,298,224,298,248,"#7a4a21",3);}   // diff 3: lit window
+    else{rect(c,286,224,24,24,"#aee3ff");line(c,298,224,298,248,"#7a4a21",3);line(c,286,236,310,236,"#7a4a21",3);}
+    rect(c,230,224,18,18,"#aee3ff");
+    // trees (diff 2: apples appear)
+    tree(c,96,246,1.05,"#2e9e4f",d.has(2));
+    tree(c,420,258,.85,"#35b558",false);
+    tree(c,168,282,.6,"#2e9e4f",false);
+    // balloon (diff 4: purple instead of red)
+    line(c,392,168,384,214,"#555",2);
+    ellipse(c,392,150,20,25,d.has(4)?"#9b5de5":"#e63946");
+    ellipse(c,385,140,6,10,"rgba(255,255,255,.55)");
+    tri(c,387,174,397,174,392,182,d.has(4)?"#9b5de5":"#e63946");
+    // bird (diff 5: blue instead of orange)
+    const bc=d.has(5)?"#4361ee":"#ff8c42";
+    ellipse(c,180,120,16,11,bc);circle(c,194,112,8,bc);tri(c,201,112,212,115,201,118,"#333");
+    ellipse(c,176,116,9,6,"rgba(0,0,0,.18)");circle(c,196,110,2,"#222");line(c,174,130,170,140,"#333",2);line(c,184,130,182,140,"#333",2);
+    // bench (diff 8: cushion color)
+    rect(c,26,318,72,10,d.has(8)?"#4361ee":"#e94f7a");rect(c,26,300,72,8,"#a9743f");rect(c,32,328,8,26,"#6d4c2f");rect(c,84,328,8,26,"#6d4c2f");
+    // dog (diff 7: collar color)
+    ellipse(c,452,338,30,18,"#c98d4b");circle(c,482,322,15,"#c98d4b");ellipse(c,474,312,7,12,"#a9743f");
+    circle(c,487,320,2.5,"#222");ellipse(c,495,328,6,5,"#e8c39a");circle(c,499,326,3,"#222");
+    line(c,424,330,408,314,"#c98d4b",7);
+    rect(c,434,350,8,20,"#b57e3e");rect(c,464,350,8,20,"#b57e3e");
+    c.beginPath();c.arc(472,332,11,.4,2.4);c.strokeStyle=d.has(7)?"#06d6a0":"#e63946";c.lineWidth=6;c.stroke();
+    // flowers (diff 6: one flower turns purple)
+    flower(c,150,372,"#ff6b9d","#ffd93d");flower(c,205,392,"#ffffff","#ff8c42");
+    flower(c,330,352,d.has(6)?"#9b5de5":"#ff6b9d","#ffd93d");
+    flower(c,368,386,"#ffd93d","#ff8c42");flower(c,60,392,"#ff8c42","#fff");flower(c,492,392,"#ff6b9d","#ffd93d");
+  }
+},
+{
+  name:"Beach Day",
+  diffs:[
+    {x:70, y:64, r:38,label:"the sun"},
+    {x:150,y:238,r:40,label:"the sailboat sail"},
+    {x:392,y:120,r:34,label:"the lighthouse stripes"},
+    {x:268,y:300,r:42,label:"the beach umbrella"},
+    {x:110,y:352,r:30,label:"the crab"},
+    {x:452,y:300,r:36,label:"the palm coconuts"},
+    {x:330,y:382,r:28,label:"a starfish"},
+    {x:210,y:96, r:30,label:"the seagull"},
+    {x:470,y:392,r:30,label:"the bucket"}
+  ],
+  draw(c,d){
+    const sky=c.createLinearGradient(0,0,0,240);sky.addColorStop(0,"#4fb3f7");sky.addColorStop(1,"#cdeffd");
+    rect(c,0,0,520,240,sky);
+    if(d.has(0)){circle(c,70,64,24,"#ff8c42");}else{circle(c,70,64,30,"#ffd93d");circle(c,70,64,24,"#ffe873");}
+    cloud(c,300,58,.9,"#fff");cloud(c,452,44,.65,"rgba(255,255,255,.9)");
+    // sea
+    const sea=c.createLinearGradient(0,190,0,320);sea.addColorStop(0,"#1b9aaa");sea.addColorStop(1,"#5fd0c5");
+    rect(c,0,190,520,130,sea);
+    c.strokeStyle="rgba(255,255,255,.75)";c.lineWidth=3;
+    for(let r=0;r<3;r++)for(let i=0;i<6;i++){c.beginPath();c.arc(50+i*88+(r%2)*34,222+r*30,20,Math.PI*1.08,Math.PI*1.92);c.stroke();}
+    // sand
+    c.beginPath();c.moveTo(0,300);c.quadraticCurveTo(260,272,520,306);c.lineTo(520,420);c.lineTo(0,420);c.closePath();c.fillStyle="#f7e3ac";c.fill();
+    ellipse(c,90,398,120,26,"#f2d894");ellipse(c,430,404,130,24,"#f2d894");
+    // sailboat (diff 1: sail color)
+    line(c,150,196,150,252,"#7a4a21",4);
+    tri(c,154,200,154,246,196,246,d.has(1)?"#ff8c42":"#ffffff");
+    tri(c,146,206,146,246,116,246,d.has(1)?"#ffd93d":"#ff6b9d");
+    c.beginPath();c.moveTo(108,252);c.lineTo(198,252);c.lineTo(182,272);c.lineTo(124,272);c.closePath();c.fillStyle="#c0392b";c.fill();
+    // lighthouse (diff 2: stripe color)
+    rect(c,378,96,30,104,"#ffffff");
+    rect(c,378,112,30,16,d.has(2)?"#4361ee":"#e63946");rect(c,378,144,30,16,d.has(2)?"#4361ee":"#e63946");rect(c,378,176,30,16,d.has(2)?"#4361ee":"#e63946");
+    rect(c,386,164,14,22,"#5b3a1e");tri(c,372,98,393,72,414,98,"#333");rect(c,384,84,18,14,"#ffd93d");
+    ellipse(c,393,206,44,12,"#9aa5b1");
+    // umbrella (diff 3: canopy color)
+    line(c,268,300,282,368,"#7a4a21",5);
+    c.beginPath();c.arc(268,302,64,Math.PI,0);c.closePath();c.fillStyle=d.has(3)?"#06d6a0":"#e94f7a";c.fill();
+    c.beginPath();c.arc(268,302,64,Math.PI*1.25,Math.PI*1.5);c.lineTo(268,302);c.closePath();c.fillStyle="rgba(255,255,255,.85)";c.fill();
+    c.beginPath();c.arc(268,302,64,Math.PI*1.75,Math.PI*2);c.lineTo(268,302);c.closePath();c.fillStyle="rgba(255,255,255,.85)";c.fill();
+    circle(c,268,234,5,"#ffd93d");
+    rect(c,222,372,96,14,"#4361ee");rect(c,222,372,96,5,"#ffffff");
+    // crab (diff 4: extra claw raised / color)
+    const cc=d.has(4)?"#9b5de5":"#e63946";
+    ellipse(c,110,352,24,16,cc);circle(c,100,340,5,"#fff");circle(c,120,340,5,"#fff");circle(c,100,340,2.5,"#222");circle(c,120,340,2.5,"#222");
+    circle(c,d.has(4)?76:80,d.has(4)?322:336,11,cc);circle(c,140,336,11,cc);
+    [-1,1].forEach(s=>{for(let i=0;i<3;i++)line(c,110+s*20,356+i*6,110+s*38,366+i*8,cc,4);});
+    // palm (diff 5: coconuts)
+    c.beginPath();c.moveTo(452,368);c.quadraticCurveTo(446,300,458,244);c.strokeStyle="#8a5a2b";c.lineWidth=11;c.stroke();
+    for(let i=0;i<6;i++){const a=Math.PI*(.08+i*.17);c.beginPath();c.moveTo(458,244);c.quadraticCurveTo(458+Math.cos(a)*52,244-Math.sin(a)*44,458+Math.cos(a)*82,244-Math.sin(a)*22+26);c.strokeStyle="#2e9e4f";c.lineWidth=7;c.stroke();}
+    if(!d.has(5)){circle(c,448,256,8,"#7a4a21");circle(c,466,258,8,"#7a4a21");circle(c,457,266,8,"#8a5a2b");}
+    else{circle(c,448,256,8,"#ffd93d");}
+    // starfish (diff 6: color)
+    c.save();c.translate(330,382);c.beginPath();
+    for(let i=0;i<10;i++){const a=i/10*Math.PI*2-Math.PI/2,r=i%2?9:22;c[i?"lineTo":"moveTo"](Math.cos(a)*r,Math.sin(a)*r);}
+    c.closePath();c.fillStyle=d.has(6)?"#4361ee":"#ff8c42";c.fill();c.restore();circle(c,330,382,3,"rgba(255,255,255,.7)");
+    // seagull (diff 7: position of wings / color)
+    const gc=d.has(7)?"#ffd93d":"#ffffff";
+    ellipse(c,210,96,17,10,gc);circle(c,226,88,8,gc);tri(c,233,88,244,91,233,94,"#ff8c42");circle(c,228,86,2,"#222");
+    c.beginPath();c.moveTo(196,92);c.quadraticCurveTo(178,d.has(7)?66:84,162,d.has(7)?72:92);c.strokeStyle=gc;c.lineWidth=7;c.stroke();
+    // bucket (diff 8: color)
+    c.beginPath();c.moveTo(452,376);c.lineTo(488,376);c.lineTo(482,410);c.lineTo(458,410);c.closePath();c.fillStyle=d.has(8)?"#06d6a0":"#4361ee";c.fill();
+    c.beginPath();c.arc(470,376,18,Math.PI,0);c.strokeStyle="#888";c.lineWidth=3;c.stroke();
+    ellipse(c,470,376,18,5,"#f7e3ac");
+    // shells
+    ellipse(c,180,398,13,9,"#ffb3c6");ellipse(c,392,398,11,8,"#ffffff");
+  }
+},
+{
+  name:"Cozy Night City",
+  diffs:[
+    {x:452,y:66, r:38,label:"the moon"},
+    {x:96, y:150,r:34,label:"a lit window"},
+    {x:226,y:110,r:30,label:"the rooftop sign"},
+    {x:340,y:190,r:34,label:"the clock tower"},
+    {x:140,y:330,r:36,label:"the street lamp"},
+    {x:300,y:352,r:42,label:"the car"},
+    {x:452,y:338,r:32,label:"the cat"},
+    {x:60, y:250,r:30,label:"the awning"},
+    {x:400,y:96, r:28,label:"a star"}
+  ],
+  draw(c,d){
+    const sky=c.createLinearGradient(0,0,0,420);sky.addColorStop(0,"#14143c");sky.addColorStop(.7,"#2b2a6b");sky.addColorStop(1,"#4a3a8a");
+    rect(c,0,0,520,420,sky);
+    // stars (diff 8: one big star gone -> small)
+    [[40,40],[120,26],[200,52],[300,30],[360,64],[500,140],[30,110],[250,84]].forEach(p=>circle(c,p[0],p[1],2,"#fff"));
+    if(d.has(8)){circle(c,400,96,3,"#fff");}
+    else{c.save();c.translate(400,96);c.beginPath();for(let i=0;i<10;i++){const a=i/10*Math.PI*2-Math.PI/2,r=i%2?6:15;c[i?"lineTo":"moveTo"](Math.cos(a)*r,Math.sin(a)*r);}c.closePath();c.fillStyle="#ffd93d";c.fill();c.restore();}
+    // moon (diff 0: full vs crescent)
+    circle(c,452,66,30,"#f7ead1");
+    if(d.has(0)){circle(c,468,56,26,"#1d1d4e");}
+    else{circle(c,442,58,6,"#e5d5b5");circle(c,462,78,4,"#e5d5b5");}
+    // buildings
+    const buildings=[[16,120,86,250,"#2e2e5e"],[112,84,78,286,"#3a3a72"],[200,140,70,230,"#2e2e5e"],[368,104,70,266,"#343468"],[446,150,62,220,"#2e2e5e"]];
+    buildings.forEach(b=>rect(c,b[0],b[1],b[2],b[3],b[4]));
+    // windows
+    let seed=7;const rnd=()=>{seed=(seed*37+11)%97;return seed/97;};
+    buildings.forEach(b=>{for(let y=b[1]+16;y<b[1]+b[3]-24;y+=30)for(let x=b[0]+12;x<b[0]+b[2]-18;x+=26){
+      rect(c,x,y,15,19,rnd()>.42?"#ffd93d":"#1c1c44");}});
+    // diff 1: specific window toggles
+    rect(c,88,140,17,21,d.has(1)?"#1c1c44":"#ffd93d");
+    // rooftop sign (diff 2: color)
+    rect(c,196,96,62,26,"#1c1c44");c.fillStyle=d.has(2)?"#06d6a0":"#ff6b9d";c.font="bold 17px sans-serif";c.textAlign="center";c.fillText("CAFÉ",227,115);
+    // clock tower (diff 3: time hands)
+    rect(c,316,150,52,220,"#45458a");tri(c,310,152,342,108,374,152,"#c0392b");
+    circle(c,342,190,21,"#fff8e7");c.beginPath();c.arc(342,190,21,0,Math.PI*2);c.strokeStyle="#333";c.lineWidth=3;c.stroke();
+    if(d.has(3)){line(c,342,190,342,176,"#333",4);line(c,342,190,356,196,"#333",3);}
+    else{line(c,342,190,330,180,"#333",4);line(c,342,190,342,174,"#333",3);}
+    circle(c,342,190,3,"#c0392b");
+    rect(c,330,318,24,52,"#5b3a1e");
+    // awning (diff 7: stripes color)
+    for(let i=0;i<4;i++)rect(c,28+i*17,238,17,20,i%2?(d.has(7)?"#4361ee":"#e94f7a"):"#ffffff");
+    rect(c,34,262,58,52,"#ffd93d");line(c,63,262,63,314,"#7a4a21",4);
+    // street
+    rect(c,0,368,520,52,"#23233f");
+    for(let x=14;x<520;x+=64)rect(c,x,390,34,6,"#ffd93d");
+    // street lamp (diff 4: lamp off/on)
+    line(c,140,368,140,300,"#444",6);line(c,140,300,162,300,"#444",6);
+    if(d.has(4)){circle(c,166,308,10,"#555");}
+    else{const g=c.createRadialGradient(166,308,2,166,308,44);g.addColorStop(0,"rgba(255,217,61,.85)");g.addColorStop(1,"rgba(255,217,61,0)");circle(c,166,308,44,g);circle(c,166,308,10,"#ffd93d");}
+    // car (diff 5: color)
+    const car=d.has(5)?"#06d6a0":"#e63946";
+    c.beginPath();c.moveTo(238,362);c.quadraticCurveTo(242,336,268,334);c.lineTo(282,316);c.quadraticCurveTo(288,306,304,306);
+    c.lineTo(330,306);c.quadraticCurveTo(346,306,354,320);c.lineTo(364,334);c.quadraticCurveTo(386,338,386,352);c.lineTo(386,362);c.closePath();c.fillStyle=car;c.fill();
+    rect(c,288,314,24,18,"#aee3ff");rect(c,318,314,24,18,"#aee3ff");
+    circle(c,268,364,15,"#222");circle(c,268,364,7,"#bbb");circle(c,356,364,15,"#222");circle(c,356,364,7,"#bbb");
+    circle(c,382,346,5,"#ffd93d");
+    // cat (diff 6: tail / color)
+    const cat=d.has(6)?"#f4a261":"#9aa5b1";
+    ellipse(c,452,348,22,15,cat);circle(c,472,334,12,cat);
+    tri(c,463,326,466,312,472,324,cat);tri(c,474,324,482,312,484,326,cat);
+    circle(c,476,333,2,"#222");
+    c.beginPath();c.moveTo(432,344);c.quadraticCurveTo(414,d.has(6)?316:340,420,d.has(6)?306:330);c.strokeStyle=cat;c.lineWidth=6;c.stroke();
+    rect(c,440,358,7,12,cat);rect(c,462,358,7,12,cat);
+  }
+}
+];
+
+/* ============================== GAME STATE ============================== */
+const $=id=>document.getElementById(id);
+const canvasA=$("canvasA"),canvasB=$("canvasB");
+let levelIndex=0,found=new Set(),score=0,mistakes=0,seconds=0,timer=null,hintPulse=null,levelDone=false;
+
+function fmt(s){return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
+function drawBoard(canvas,isB){
+  const c=canvas.getContext("2d"),lv=LEVELS[levelIndex];
+  c.clearRect(0,0,520,420);
+  lv.draw(c,isB?new Set(lv.diffs.map((_,i)=>i)):new Set());
+  // markers for found diffs
+  found.forEach(i=>{
+    const d=lv.diffs[i];
+    c.beginPath();c.arc(d.x,d.y,d.r*.72,0,Math.PI*2);
+    c.strokeStyle="#06d6a0";c.lineWidth=5;c.stroke();
+    c.beginPath();c.arc(d.x,d.y,d.r*.72,0,Math.PI*2);
+    c.strokeStyle="rgba(255,255,255,.85)";c.lineWidth=2;c.setLineDash([7,6]);c.stroke();c.setLineDash([]);
+    circle(c,d.x+d.r*.55,d.y-d.r*.55,11,"#06d6a0");
+    c.fillStyle="#fff";c.font="bold 13px sans-serif";c.textAlign="center";c.fillText("✓",d.x+d.r*.55,d.y-d.r*.55+4.5);
+  });
+  // hint pulse
+  if(hintPulse!==null){
+    const d=lv.diffs[hintPulse],t=(Date.now()%900)/900;
+    c.beginPath();c.arc(d.x,d.y,14+t*30,0,Math.PI*2);
+    c.strokeStyle="rgba(255,217,61,"+(1-t)+")";c.lineWidth=5;c.stroke();
+  }
+}
+function render(){drawBoard(canvasA,false);drawBoard(canvasB,true);updateHud();}
+function updateHud(){
+  const lv=LEVELS[levelIndex];
+  $("hudLevel").textContent=(levelIndex+1)+" / "+LEVELS.length;
+  $("hudRemaining").textContent=lv.diffs.length-found.size;
+  $("hudFound").textContent=found.size+" / "+lv.diffs.length;
+  $("hudScore").textContent=score;
+  $("hudTime").textContent=fmt(seconds);
+  $("hudMistakes").textContent=mistakes;
+  $("progressBar").style.width=(found.size/lv.diffs.length*100)+"%";
+  document.querySelectorAll("#levelTabs button").forEach((b,i)=>b.classList.toggle("active",i===levelIndex));
+}
+function setMessage(t){$("message").textContent=t;}
+function startLevel(i,keepScore){
+  levelIndex=i;found=new Set();mistakes=0;seconds=0;hintPulse=null;levelDone=false;
+  if(!keepScore)score=0;
+  $("nextBtn").disabled=true;
+  setMessage("Level "+(i+1)+": "+LEVELS[i].name+" — find "+LEVELS[i].diffs.length+" differences!");
+  clearInterval(timer);
+  timer=setInterval(()=>{if(!levelDone){seconds++;$("hudTime").textContent=fmt(seconds);}},1000);
+  render();
+}
+function confetti(){
+  const colors=["#ffd93d","#ff6b9d","#06d6a0","#4361ee","#ff8c42"];
+  for(let i=0;i<90;i++){
+    const el=document.createElement("div");el.className="confetti";
+    el.style.left=Math.random()*100+"vw";
+    el.style.background=colors[i%colors.length];
+    el.style.animation="fall "+(2.2+Math.random()*1.6)+"s linear "+(Math.random()*.5)+"s forwards";
+    document.body.appendChild(el);setTimeout(()=>el.remove(),4600);
+  }
+}
+function completeLevel(){
+  levelDone=true;sfx.win();confetti();
+  const timeBonus=Math.max(0,300-seconds*2);
+  score+=timeBonus;updateHud();
+  const last=levelIndex===LEVELS.length-1;
+  $("overlayTitle").textContent=last?"🏆 You finished all levels!":"🎉 Level complete!";
+  $("overlayText").textContent="Time "+fmt(seconds)+" · Mistakes "+mistakes+" · Time bonus +"+timeBonus+" · Score "+score;
+  $("overlayBtn").textContent=last?"Play again":"Next level →";
+  $("overlay").classList.add("show");
+  $("nextBtn").disabled=false;
+  setMessage("All differences found! 🎉");
+}
+function handleClick(canvas,ev){
+  if(levelDone)return;
+  const rectB=canvas.getBoundingClientRect();
+  const x=(ev.clientX-rectB.left)*520/rectB.width;
+  const y=(ev.clientY-rectB.top)*420/rectB.height;
+  const lv=LEVELS[levelIndex];
+  let hit=-1,best=1e9;
+  lv.diffs.forEach((d,i)=>{
+    if(found.has(i))return;
+    const dist=Math.hypot(x-d.x,y-d.y);
+    if(dist<=d.r&&dist<best){best=dist;hit=i;}
+  });
+  if(hit>=0){
+    found.add(hit);
+    const pts=100+Math.max(0,60-seconds);
+    score+=pts;sfx.found();
+    if(hintPulse===hit)hintPulse=null;
+    setMessage("✓ Found "+lv.diffs[hit].label+"! +"+pts+" pts — "+(lv.diffs.length-found.size)+" to go.");
+    render();
+    if(found.size===lv.diffs.length)completeLevel();
+  }else{
+    mistakes++;score=Math.max(0,score-50);sfx.wrong();
+    setMessage("✗ Not there — −50 pts. Keep looking!");
+    const boards=$("boards");boards.classList.remove("shake");void boards.offsetWidth;boards.classList.add("shake");
+    updateHud();
+  }
+}
+canvasA.addEventListener("click",e=>handleClick(canvasA,e));
+canvasB.addEventListener("click",e=>handleClick(canvasB,e));
+
+function useHint(){
+  if(levelDone)return;
+  const lv=LEVELS[levelIndex];
+  const remaining=lv.diffs.map((_,i)=>i).filter(i=>!found.has(i));
+  if(!remaining.length)return;
+  hintPulse=remaining[Math.floor(Math.random()*remaining.length)];
+  score=Math.max(0,score-30);sfx.hint();
+  setMessage("💡 Hint: look near the pulsing ring… (−30 pts)");
+  const t0=Date.now();
+  (function pulse(){
+    render();
+    if(hintPulse!==null&&Date.now()-t0<2600)requestAnimationFrame(pulse);
+    else{hintPulse=null;render();}
+  })();
+  updateHud();
+}
+$("hintBtn").addEventListener("click",useHint);
+$("restartBtn").addEventListener("click",()=>startLevel(levelIndex,true));
+function goNext(){
+  $("overlay").classList.remove("show");
+  if(levelIndex<LEVELS.length-1)startLevel(levelIndex+1,true);
+  else startLevel(0,false);
+}
+$("nextBtn").addEventListener("click",goNext);
+$("overlayBtn").addEventListener("click",goNext);
+document.addEventListener("keydown",e=>{
+  const k=e.key.toLowerCase();
+  if(k==="h")useHint();
+  else if(k==="r")startLevel(levelIndex,true);
+  else if(k==="n"&&!$("nextBtn").disabled)goNext();
+});
+
+// level tabs
+LEVELS.forEach((lv,i)=>{
+  const b=document.createElement("button");
+  b.textContent=(i+1)+". "+lv.name;b.className="secondary";
+  b.addEventListener("click",()=>startLevel(i,true));
+  $("levelTabs").appendChild(b);
+});
+
+// expose for automated tests / screenshots
+window.__game={LEVELS,startLevel,handleClick,getState:()=>({levelIndex,found:[...found],score,mistakes,seconds,levelDone})};
+
+startLevel(0,false);
+</script>
+</body>
+</html>
